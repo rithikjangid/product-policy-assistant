@@ -1,12 +1,12 @@
 # Product and policy assistant
 
-**[Try the live browser demo](https://rithik-automation-lab.onrender.com/assistant.html)** · [Portfolio](https://rithikjangid.github.io/) · [Combined deployment source](https://github.com/rithikjangid/automation-lab)
+**[Try the live browser demo](https://rithikjangid.github.io/automation-lab/assistant.html)** · [Portfolio](https://rithikjangid.github.io/) · [Combined deployment source](https://github.com/rithikjangid/automation-lab)
 
-No installation is required for the hosted demo. Render’s free service may take a minute to wake up. This demonstration searches a fictional shop handbook; it is not an official policy or a general-purpose chatbot.
+No installation is required for the hosted demo. The browser downloads Python packages on first use. This demonstration searches a fictional shop handbook; it is not an official policy or a general-purpose chatbot.
 
 An assistant for a fictional shop that answers from a small Markdown handbook. Ask about scarf care, product prices or delivery conditions. Ask about a warranty and it directs you to support because the handbook contains no warranty policy.
 
-![Delivery charge answer with its source](demo.png)
+![Latest browser demo](https://raw.githubusercontent.com/rithikjangid/automation-lab/portfolio-previews/captures/assistant.jpg)
 
 ## Run locally
 
@@ -63,3 +63,8 @@ Tests simulate a correct model response, an invented price and a timeout. A live
 ## Practice
 
 Ask about a warranty. Then add a clearly fictional warranty section with a new ID, terms and a policy in shop.md. Restart the app and confirm the answer cites the new ID. Update the warranty tests to reflect the policy change and rerun the suite.
+
+
+## Publishing updates
+
+Edit `app.py` for Python, `index.html` for the page and its hero summary, and `project.js` or `project.css` for interactions and styling. Push to `main`. Automation Lab checks for changes every 30 minutes and refreshes the demo and portfolio after validation. Keep the standalone markers, API paths and demo selectors intact. New dependencies or files require a matching update to the lab importer. Documentation and tests stay in this repository.

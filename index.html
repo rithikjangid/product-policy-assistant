@@ -1,41 +1,43 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Product and policy assistant</title>
-<style>
-*{box-sizing:border-box}body{background:#eff6f2;color:#132745;font:16px/1.5 system-ui;margin:0}
-main{width:min(760px,92%);margin:7vh auto}header{display:flex;justify-content:space-between;font-weight:650;color:#076650}
-a{color:inherit}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.05em;margin:36px 0 4px}
-p{margin:8px 0 20px;color:#475978}form,section{background:white;padding:24px;border-radius:20px;margin:14px 0}
-textarea{width:100%;border:1px solid #b5c3df;border-radius:10px;font:inherit;padding:14px;resize:vertical;margin:12px 0}
-button{font:inherit;border:none;background:#076650;color:white;border-radius:9px;padding:10px 16px;cursor:pointer}
-#examples button{background:#ddf4eb;color:#0b6049;margin:0 6px 6px 0;font-size:14px}
-section{border-left:5px solid #076650}h2{margin:0;text-transform:capitalize}small{color:#4d5d79}
-</style>
-<main><header>Indigo Lane / Demo shop <a href="/docs">API docs ↗</a></header>
-<h1>Product and policy assistant</h1><p>Ask about products, delivery or returns. Each answer includes a handbook reference.</p>
-<form><div id="examples"></div><label>Your question<textarea rows="3" maxlength="400" required></textarea></label>
-<button>Find answer →</button></form>
-<section aria-live="polite"><h2>Ready</h2><p id="answer">Choose a sample or type your own question.</p><small></small></section></main>
+<title>Product &amp; policy assistant · Rithik Jangid</title>
+<meta name="description" content="Ask a shop question and check the answer against the original handbook.">
+<link rel="stylesheet" href="project.css">
+</head>
+<body data-engine="server" class="assistant">
+<main>
+<header><a href="https://rithikjangid.github.io/automation-lab/"><b>RJ</b> Automation lab</a><nav><a href="https://rithikjangid.github.io/automation-lab/orders.html">Orders</a><a href="https://rithikjangid.github.io/automation-lab/routing.html">Enquiries</a><a href="https://rithikjangid.github.io/automation-lab/assistant.html" aria-current="page">Handbook</a></nav><a href="https://github.com/rithikjangid/product-policy-assistant">GitHub ↗</a></header>
+<div class="hero"><div><div class="cap">03 / 03 &nbsp; · &nbsp; Python + Retrieval</div>
+<h1>Product &amp; policy assistant</h1><p>Ask a shop question and check the answer against the original handbook.</p></div><div id="status" role="status">Starting Python…</div></div>
+<div class="grid">
+<form><div class="cap">Try a sample</div><div id="examples"></div>
+<label>Your question<textarea rows="4" maxlength="400" required></textarea></label>
+<p class="hint">Try a question outside the handbook to test the handoff to support.</p>
+<button id="submit" disabled>Find answer →</button>
+
+</form>
+<section><div class="cap">Handbook answer</div><div id="result" aria-live="polite"></div><div id="tools"></div></section>
+</div>
+<details id="book"><summary>Browse the handbook</summary><label>Search by product, topic or keyword<input type="search" id="search"></label><div id="entries"></div></details>
+<div class="log"><div class="bar"><h2>Session history</h2><button id="export" disabled>Export JSON</button><button id="clear" disabled>Clear</button></div>
+<div id="history"></div></div>
+<details><summary>Inspect the latest API request and response</summary><pre id="payload">Run a sample to see the JSON.</pre></details>
+<footer><p id="notice">Use fictional data only. The local Python server processes these requests.</p>
+<a href="workflow.json" download>Download n8n workflow ↓</a> · Requires n8n and a network API.</footer>
+</main>
+<!-- standalone start -->
 <script>
-const get=q=>document.querySelector(q),input=get('textarea');
-const samples={'Delivery fee':'What is the delivery fee?','Tote price':'How much is the canvas tote?','Scarf care':'How do I wash my scarf?','Unsupported':'Is there a warranty?'};
-for(const [label,text] of Object.entries(samples)){
- const b=document.createElement('button');b.type='button';b.textContent=label;
- b.onclick=()=>{input.value=text;get('form').requestSubmit()};get('#examples').append(b)
-}
-input.value=Object.values(samples)[0];
-let latest=0;
-get('form').onsubmit=async e=>{
- e.preventDefault();const current=++latest;
- get('h2').textContent='Checking…';get('#answer').textContent='';get('small').textContent='';
- try{
- const res=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:input.value})});
- const data=await res.json();if(current!==latest)return;
- if(!res.ok)throw Error('Check your question and try again.');
- get('h2').textContent=data.source?data.source.title:'Ask support';
- get('#answer').textContent=data.answer;
- get('small').textContent=data.source?'Handbook · '+data.source.id+' · '+data.mode.replaceAll('_',' ')+' — '+data.source.passage:'No matching source';
- }catch(err){if(current===latest)get('h2').textContent=err.message}
-};
-</script></html>
+const base = "assistant";
+const state = document.querySelector('#status');
+const panel = document.querySelector('#payload');
+const requestAPI = (path, options) => fetch(path, options);
+state.dataset.ready = 'yes';
+state.textContent = 'Ready · Python server';
+document.querySelector('#submit').disabled = false;
+</script>
+<!-- standalone end -->
+<script src="project.js"></script>
+</body></html>

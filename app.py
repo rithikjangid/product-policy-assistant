@@ -56,7 +56,53 @@ def select_sentence(question, text, model):
     return None
 
 
+def basket_total(question):
+    """Price a bounded basket from the current handbook, including delivery."""
+    match = re.fullmatch(
+        r"(?:what is the )?total price (?:of|for) (.+?)[?.]?",
+        " ".join(question.lower().split()),
+    )
+    if not match:
+        return None
+    sources = {doc["id"]: doc for doc in docs}
+    amounts = {}
+    for item in re.split(r" and |, | \+ ", match[1]):
+        product = re.fullmatch(
+            r"(?:(a|an|one|[1-9][0-9]?) )?((?:indigo )?(?:scarf|scarves)|(?:canvas )?totes?)",
+            item,
+        )
+        if not product:
+            return None
+        qty, name = product.groups()
+        code = "S02" if "tote" in name else "S01"
+        amounts[code] = amounts.get(code, 0) + (int(qty) if qty and qty.isdigit() else 1)
+    lines, subtotal = [], 0
+    for code, qty in amounts.items():
+        entry = sources[code]
+        cost = re.search(r"costs ₹([0-9]+)\.", entry["text"])
+        if not cost:
+            return None
+        unit = int(cost[1])
+        subtotal += qty * unit
+        lines.append(f'{qty} × {entry["title"]} at ₹{unit} = ₹{qty * unit}')
+    rule = re.search(r"costs ₹([0-9]+) for orders below ₹([0-9]+)\.", sources["P01"]["text"])
+    if not rule:
+        return None
+    fee = int(rule[1]) if subtotal < int(rule[2]) else 0
+    refs = [*amounts, "P01"]
+    return {
+        "mode": "basket_total",
+        "answer": f"₹{subtotal + fee:,} including delivery",
+        "breakdown": [*lines, f"Delivery = ₹{fee}"],
+        "source": {"title": "Total price", "id": ", ".join(refs), "ids": refs,
+                   "passage": " ".join(sources[key]["text"] for key in refs)},
+    }
+
+
 def answer(question):
+    total = basket_total(question)
+    if total:
+        return total
     doc = retrieve(question)
     if doc is None:
         return {"mode": "human_review", "source": None,
@@ -93,3 +139,23 @@ def ask(data: Question):
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(ROOT / "index.html")
+
+# Standalone web assets
+@app.get("/project.css", include_in_schema=False)
+def styles():
+    return FileResponse(Path(__file__).with_name("project.css"))
+
+
+@app.get("/project.js", include_in_schema=False)
+def script():
+    return FileResponse(Path(__file__).with_name("project.js"))
+
+
+@app.get("/workflow.json", include_in_schema=False)
+def workflow_download():
+    return FileResponse(Path(__file__).with_name("workflow.json"))
+
+
+@app.get("/shop.txt", include_in_schema=False)
+def handbook_text():
+    return FileResponse(ROOT / "shop.md", media_type="text/plain")
