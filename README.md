@@ -1,5 +1,9 @@
 # Product and policy assistant
 
+**[Try the live browser demo](https://rithik-automation-lab.onrender.com/assistant.html)** · [Portfolio](https://rithikjangid.github.io/) · [Combined deployment source](https://github.com/rithikjangid/automation-lab)
+
+No installation is required for the hosted demo. Render’s free service may take a minute to wake up. This demonstration searches a fictional shop handbook; it is not an official policy or a general-purpose chatbot.
+
 An assistant for a fictional shop that answers from a small Markdown handbook. Ask about scarf care, product prices or delivery conditions. Ask about a warranty and it directs you to support because the handbook contains no warranty policy.
 
 ![Delivery charge answer with its source](demo.png)
