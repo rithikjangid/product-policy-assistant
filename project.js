@@ -1,7 +1,49 @@
 'use strict';
+
+// Share the portfolio's theme preference and respect system settings by default.
+(() => {
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const key = 'rj-portfolio-theme';
+  let preference = null;
+  try { preference = localStorage.getItem(key); } catch {}
+  const header = document.querySelector('header');
+  const github = header.querySelector(':scope > a:last-child');
+  const actions = document.createElement('div');
+  actions.className = 'header-actions';
+  header.append(actions);
+  actions.append(github);
+  const toggle = document.createElement('button');
+  toggle.type = 'button'; toggle.className = 'theme-toggle'; toggle.id = 'theme-toggle';
+  actions.append(toggle);
+  let meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.append(meta); }
+  const apply = () => {
+    const dark = preference === 'dark' || (preference !== 'light' && system.matches);
+    root.dataset.theme = dark ? 'dark' : 'light';
+    toggle.textContent = dark ? '☀ Light' : '◐ Dark';
+    toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    toggle.setAttribute('aria-pressed', String(dark));
+    meta.content = dark ? '#0c1323' : '#f4f6fa';
+  };
+  toggle.onclick = () => {
+    preference = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(key, preference); } catch {}
+    apply();
+  };
+  system.addEventListener('change', apply);
+  window.addEventListener('storage', e => { if (e.key === key) { preference = e.newValue; apply(); } });
+  apply();
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('theme-ready')));
+})();
 const $ = selector => document.querySelector(selector);
 const form = $('form'), result = $('#result'), tools = $('#tools');
 const orders = base === 'orders', routing = base === 'routing';
+if (orders) {
+  for (const input of form.querySelectorAll('input[type=number]')) input.inputMode = 'decimal';
+  form.elements.order_id.autocapitalize = 'off';
+  form.elements.order_id.spellcheck = false;
+}
 const endpoint = orders ? '/webhook/orders' : routing ? '/enquiries' : '/ask';
 const money = paise => '₹' + (paise / 100).toFixed(2);
 const uid = () => 'RJ-' + crypto.randomUUID().slice(0, 8).toUpperCase();
@@ -197,6 +239,14 @@ async function execute(inputs) {
   } finally {
     busy = false;
     syncControls();
+    result.classList.remove('result-arrive');
+    requestAnimationFrame(() => result.classList.add('result-arrive'));
+    if (matchMedia('(max-width: 780px)').matches) {
+      const bounds = result.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.top > innerHeight * .72) {
+        result.scrollIntoView({block:'start', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      }
+    }
   }
 }
 form.onsubmit = event => {
