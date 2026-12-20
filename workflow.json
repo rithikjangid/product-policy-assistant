@@ -1,0 +1,93 @@
+{
+  "name": "Product and policy assistant",
+  "nodes": [
+    {
+      "name": "Receive question",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "66e5ef55-febf-425b-9b53-54b3a71be0dd",
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ask-shop",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "1c1eaa22-a524-4bdd-bc51-7e316833396e"
+    },
+    {
+      "name": "Run Python service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "18b0f784-0726-4670-a385-2b4e02ddcc13",
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/ask",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Respond to caller",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "fc1e20f3-8008-4986-8176-52fcfe77929a",
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Receive question": {
+      "main": [
+        [
+          {
+            "node": "Run Python service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Python service": {
+      "main": [
+        [
+          {
+            "node": "Respond to caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
