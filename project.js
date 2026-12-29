@@ -94,7 +94,7 @@ function selectSample(value) {
     fields.subtotal.value = value[0];
     fields.delivery.value = value[1];
     fields.status.value = value[2] || 'paid';
-  } else $('textarea').value = value;
+  } else form.querySelector('textarea').value = value;
   reset();
 }
 for (const [label, value] of Object.entries(samples)) {
@@ -252,7 +252,7 @@ async function execute(inputs) {
 form.onsubmit = event => {
   event.preventDefault();
   if (!orders) {
-    const text = $('textarea').value.trim();
+    const text = form.querySelector('textarea').value.trim();
     if (!text) return show('Enter some text','Choose a sample or type a message.');
     return execute([routing ? {message:text} : {question:text}]);
   }
