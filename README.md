@@ -8,6 +8,15 @@ An assistant for a fictional shop that answers from a small Markdown handbook. A
 
 ![Latest browser demo](https://raw.githubusercontent.com/rithikjangid/automation-lab/portfolio-previews/captures/assistant.jpg)
 
+## API security
+
+This sample endpoint returns only a draft or fictional handbook answer and has no account or durable mutation. Set `API_ACCESS_TOKEN` before starting the server if access should be restricted. When configured, send `Authorization: Bearer <token>`; otherwise it remains a rate-limited public sample endpoint.
+
+- Strict request model, bounded JSON body (16 KiB), and same-origin browser request guard.
+- 30 requests per minute per direct client and 240 globally, per server process; HTTP 429 with Retry-After on excess. Configure a shared gateway limiter for multi-worker or public deployment; never trust raw forwarded IP headers.
+- JSON API responses are not cached and include content-type sniffing protection. There are no cookie sessions or user accounts; account lockout and session CSRF tokens are not applicable.
+- Keep tokens in environment/secret storage only. Use HTTPS outside localhost. Do not expose the backend as a production service without per-tenant authorization, logging, retention, signed integration credentials where appropriate, and load/security testing. Run `python -m unittest -v` for regression tests.
+
 ## Run locally
 
 Use Python 3.12. Open a terminal in the project folder. On Windows with PowerShell, run
@@ -29,7 +38,7 @@ python -m unittest -v
 python -m uvicorn app:app
 ```
 
-Open [the demo](http://127.0.0.1:8000/) or [the API explorer](http://127.0.0.1:8000/docs). The browser form calls FastAPI directly. The optional n8n workflow provides another entry point for integrations.
+Open [the demo](http://127.0.0.1:8000/) or [the API explorer](http://127.0.0.1:8000/docs). The public browser presentation uses fictional local demo logic; API clients should use the documented authentication and JSON contract. The optional n8n workflow provides another entry point for integrations.
 
 Use one project at a time on port 8000. No model download or API key is required for the default mode.
 
