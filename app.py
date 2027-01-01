@@ -123,12 +123,126 @@ def answer(question):
     return result
 
 
+
+# Security boundary for API requests; no paid dependency or browser-stored secret.
+import hmac
+import time
+from collections import OrderedDict, deque
+from threading import Lock
+from starlette.responses import JSONResponse
+
+
+class ApiGuard:
+    """Single-process API throttling and bounded JSON requests.
+
+    Use a shared limiter at the reverse proxy for multiple workers/instances.
+    No account sessions are used; Bearer credentials are never sent in cookies.
+    """
+    def __init__(self, app, path, token=None, private=False, limit=60):
+        self.app, self.path, self.token, self.private = app, path, token, private
+        self.limit = limit
+        self.clients = OrderedDict()
+        self.total = deque()
+        self.lock = Lock()
+
+    def allow(self, peer):
+        now = time.monotonic()
+        with self.lock:
+            while self.total and self.total[0] <= now - 60:
+                self.total.popleft()
+            if len(self.total) >= 240:
+                return False
+            events = self.clients.get(peer)
+            if events is None:
+                if len(self.clients) >= 2048:
+                    # Do not evict live counters to admit arbitrary new addresses.
+                    oldest, old_events = next(iter(self.clients.items()))
+                    if old_events and old_events[-1] > now - 60:
+                        return False
+                    self.clients.pop(oldest)
+                events = self.clients[peer] = deque()
+            self.clients.move_to_end(peer)
+            while events and events[0] <= now - 60:
+                events.popleft()
+            if len(events) >= self.limit:
+                return False
+            events.append(now)
+            self.total.append(now)
+            return True
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] != 'http':
+            return await self.app(scope, receive, send)
+        async def secure_send(message):
+            if message['type'] == 'http.response.start':
+                headers = list(message.get('headers', []))
+                headers.append((b'x-content-type-options', b'nosniff'))
+                headers.append((b'referrer-policy', b'no-referrer'))
+                if scope.get('path') == self.path:
+                    headers.append((b'cache-control', b'no-store'))
+                message = {**message, 'headers': headers}
+            await send(message)
+        if scope.get('method') != 'POST' or scope.get('path') != self.path:
+            return await self.app(scope, receive, secure_send)
+        async def reject(status, detail, headers=None):
+            await JSONResponse({'detail': detail}, status_code=status,
+                               headers=headers or {})(scope, receive, secure_send)
+        peer = (scope.get('client') or ('unknown', 0))[0]
+        # Do not trust client-supplied X-Forwarded-For as an identity.
+        if not self.allow(peer):
+            return await reject(429, 'Too many requests', {'Retry-After': '60'})
+        headers = {k.lower(): v for k, v in scope.get('headers', [])}
+        origin = headers.get(b'origin')
+        host = headers.get(b'host', b'')
+        scheme = scope.get('scheme', 'http').encode('ascii')
+        if headers.get(b'sec-fetch-site') == b'cross-site' or (origin and origin != scheme + b'://' + host):
+            return await reject(403, 'Cross-origin request rejected')
+        if self.token:
+            supplied = headers.get(b'authorization', b'')
+            expected = b'Bearer ' + self.token.encode('utf-8')
+            if not hmac.compare_digest(supplied, expected):
+                return await reject(401, 'Authentication required', {'WWW-Authenticate': 'Bearer'})
+        elif self.private:
+            return await reject(503, 'Configure API_ACCESS_TOKEN before enabling the order webhook')
+        raw_length = headers.get(b'content-length')
+        if raw_length is not None:
+            try:
+                declared = int(raw_length)
+                if declared < 0:
+                    raise ValueError
+            except ValueError:
+                return await reject(400, 'Invalid content length')
+            if declared > 16384:
+                return await reject(413, 'Request too large')
+        chunks = bytearray()
+        while True:
+            message = await receive()
+            if message['type'] == 'http.disconnect':
+                return
+            chunks.extend(message.get('body', b''))
+            if len(chunks) > 16384:
+                return await reject(413, 'Request too large')
+            if not message.get('more_body', False):
+                break
+        if chunks and headers.get(b'content-type', b'').split(b';', 1)[0].strip().lower() != b'application/json':
+            return await reject(415, 'Use application/json')
+        delivered = False
+        async def replay():
+            nonlocal delivered
+            if not delivered:
+                delivered = True
+                return {'type': 'http.request', 'body': bytes(chunks), 'more_body': False}
+            return await receive()
+        return await self.app(scope, replay, secure_send)
+
+
 class Question(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid", strict=True)
     question: str = Field(min_length=1, max_length=400)
 
 
 app = FastAPI(title="Product and policy assistant")
+app.add_middleware(ApiGuard, path="/ask", token=os.getenv("API_ACCESS_TOKEN"), limit=30)
 
 
 @app.post("/ask")
