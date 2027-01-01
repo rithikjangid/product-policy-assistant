@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 
-from app import answer, app
+from app import ApiGuard, answer, app
 
 
 @patch.dict(os.environ, {"OLLAMA_MODEL": ""})
@@ -43,3 +43,13 @@ class Tests(unittest.TestCase):
             for q in ["  ", "x" * 401, None]:
                 self.assertEqual(client.post("/ask", json={"question": q}).status_code, 422)
             self.assertEqual(client.post("/ask", json={"question": "Do you ship overseas?"}).status_code, 200)
+
+    def test_security(self):
+        with TestClient(app) as client:
+            self.assertEqual(client.post("/ask", json={"question": "sample"}, headers={"Origin": "https://untrusted.example"}).status_code, 403)
+            self.assertEqual(client.post("/ask", content="x" * 17000, headers={"Content-Type": "application/json"}).status_code, 413)
+            self.assertEqual(client.post("/ask", content="x", headers={"Content-Type": "text/plain"}).status_code, 415)
+        guard = ApiGuard(None, "/sample", limit=2)
+        self.assertTrue(guard.allow("127.0.0.1"))
+        self.assertTrue(guard.allow("127.0.0.1"))
+        self.assertFalse(guard.allow("127.0.0.1"))
